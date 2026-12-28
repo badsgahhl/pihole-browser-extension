@@ -2,7 +2,7 @@ import { defineExtensionMessaging } from '@webext-core/messaging'
 
 import type { ActionResult, InstanceTestResult } from './pihole/actions'
 import type { ListType, SiteMutationResult, SiteStatus } from './pihole/site-status'
-import type { Settings } from './settings/schema'
+import type { BasicAuth, Settings } from './settings/schema'
 import type { ExtensionState } from './state'
 
 /**
@@ -21,7 +21,7 @@ export interface ProtocolMap {
   denyDomain(data: { hostname: string }): SiteMutationResult
   removeDomain(data: { hostname: string; list: ListType }): SiteMutationResult
   tempAllow(data: { hostname: string; minutes?: number }): SiteMutationResult
-  testInstance(data: { url: string; password: string }): InstanceTestResult
+  testInstance(data: { url: string; password: string; basicAuth?: BasicAuth }): InstanceTestResult
   saveSettings(data: Partial<Settings>): Settings
   exportSettings(): string
   importSettings(data: { json: string }): Settings

@@ -39,6 +39,38 @@ describe('validateInstanceForm', () => {
     const result = validateInstanceForm({ name: 'x'.repeat(50), url: 'http://pi.hole', password: '' }, [])
     expect(result.ok && result.value.name).toHaveLength(40)
   })
+
+  it('requires HTTP username when HTTP Basic Auth is enabled', () => {
+    const invalid = validateInstanceForm(
+      {
+        name: 'Home',
+        url: 'http://pi.hole',
+        password: '',
+        basicAuth: { enabled: true, username: '   ', password: 'pw' }
+      },
+      []
+    )
+    expect(invalid).toEqual({ ok: false, errors: { basicAuthUsername: 'basic_auth_username_required' } })
+
+    const valid = validateInstanceForm(
+      {
+        name: 'Home',
+        url: 'http://pi.hole',
+        password: '',
+        basicAuth: { enabled: true, username: ' proxy-user ', password: ' pw ' }
+      },
+      []
+    )
+    expect(valid).toEqual({
+      ok: true,
+      value: {
+        name: 'Home',
+        url: 'http://pi.hole',
+        password: '',
+        basicAuth: { enabled: true, username: 'proxy-user', password: ' pw ' }
+      }
+    })
+  })
 })
 
 describe('upsertInstance', () => {

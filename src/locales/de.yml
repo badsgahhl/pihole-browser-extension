@@ -161,6 +161,12 @@ options:
     passwordHint: Admin-Passwort oder ein App-Passwort aus Pi-hole › Einstellungen › API. Wird nur in diesem Browser gespeichert.
     showPassword: Passwort anzeigen
     hidePassword: Passwort verbergen
+    basicAuthToggle: HTTP Basic Auth (htaccess)
+    basicAuthUsername: HTTP-Benutzername
+    basicAuthPassword: HTTP-Passwort
+    basicAuthPasswordHint: Wird im Authorization-Header gesendet, wenn ein Reverse-Proxy Pi-hole schützt.
+    showBasicAuthPassword: HTTP-Passwort anzeigen
+    hideBasicAuthPassword: HTTP-Passwort verbergen
     connection: Verbindung
     test: Verbindung testen
     testAgain: Erneut testen
@@ -265,6 +271,7 @@ errors:
   url_invalid: Die Adresse ist ungültig. (Fehlendes http(s), ungültiges Schema oder leer)
   name_required: Gib diesem Pi-hole einen Namen.
   duplicate_instance: Diese Adresse ist bereits eingerichtet.
+  basic_auth_username_required: Gib den Benutzernamen für HTTP Basic Auth ein.
   duration_min: Gib mindestens 1 ein.
   unreachable: Dieses Pi-hole ist nicht erreichbar. Prüfe die Adresse und ob es online ist.
   timeout: Das Pi-hole hat nicht rechtzeitig geantwortet.

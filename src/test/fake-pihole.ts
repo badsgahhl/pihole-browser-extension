@@ -1,5 +1,7 @@
 import { vi } from 'vitest'
 
+import { encodeBasicAuthHeader } from '@/lib/pihole/instances'
+
 /**
  * An in-memory Pi-hole v6 behind `fetch`. It implements the handful of endpoints the extension
  * uses, checks the `X-FTL-SID` header like FTL does, limits sessions and can be told to fail.
@@ -67,6 +69,8 @@ function unixNow(): number {
 export class FakePihole {
   /** `null` means the Pi-hole has no password and needs no session. */
   password: string | null
+  /** Optional HTTP Basic Auth (reverse proxy / htaccess) guard in front of Pi-hole. */
+  basicAuth: { username: string; password: string } | null = null
   maxSessions = 16
   sessionValidity = 300
   blocking: 'enabled' | 'disabled' = 'enabled'
@@ -220,6 +224,15 @@ export class FakePihole {
     if (override) {
       if (override.once) this.overrides = this.overrides.filter((o) => o !== override)
       return override.respond()
+    }
+    if (this.basicAuth) {
+      const expected = encodeBasicAuthHeader(this.basicAuth.username, this.basicAuth.password)
+      if (request.headers.get('Authorization') !== expected) {
+        return new Response('Authorization Required', {
+          status: 401,
+          headers: { 'Content-Type': 'text/html', 'WWW-Authenticate': 'Basic realm="Restricted"' }
+        })
+      }
     }
     const delay = this.delays.find((d) => d.test(method, path, sid))
     if (delay?.once) this.delays = this.delays.filter((d) => d !== delay)

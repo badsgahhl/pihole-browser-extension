@@ -263,6 +263,7 @@ export async function logoutSid(apiBase: string, sid: string, timeoutMs = 5_000)
     apiBase,
     password: '',
     passwordHash: '',
+    basicAuthHeader: null,
     timeoutMs
   }
   if (!(await hasHostPermission(ctx.url))) return

@@ -25,9 +25,12 @@ export interface CallOptions {
 }
 
 export function callOptions(ctx: InstanceContext, sid: string | null): CallOptions {
+  const headers: Record<string, string> = {}
+  if (ctx.basicAuthHeader) headers.Authorization = ctx.basicAuthHeader
+  if (sid) headers['X-FTL-SID'] = sid
   return {
     client: getClient(ctx),
-    headers: sid ? { 'X-FTL-SID': sid } : {},
+    headers,
     signal: AbortSignal.timeout(ctx.timeoutMs),
     throwOnError: false
   }

@@ -41,12 +41,27 @@ describe('validateSettings', () => {
     expect(result.instances[0]?.id).toBe('abc')
   })
 
+  it('normalizes optional HTTP Basic Auth settings', () => {
+    const result = validateSettings({
+      instances: [{ url: 'http://pi.hole', basicAuth: { enabled: true, username: ' alice ', password: 'p' } }]
+    })
+    expect(result.instances[0]?.basicAuth).toEqual({ enabled: true, username: 'alice', password: 'p' })
+
+    const cleared = validateSettings({
+      instances: [{ url: 'http://pi.hole', basicAuth: { enabled: false, username: '', password: '' } }]
+    })
+    expect(cleared.instances[0]?.basicAuth).toBeUndefined()
+  })
+
   it.each([
     [{ instances: 'nope' }, 'instances'],
     [{ instances: [{ url: 5 }] }, 'instances[0].url'],
     [{ instances: [{ url: 'ftp://x' }] }, 'instances[0].url'],
     [{ instances: [{ url: 'http://a' }, { url: 'http://A/' }] }, 'instances[1].url'],
     [{ instances: [{ url: 'http://a', id: '' }] }, 'instances[0].id'],
+    [{ instances: [{ url: 'http://a', basicAuth: 'bad' }] }, 'instances[0].basicAuth'],
+    [{ instances: [{ url: 'http://a', basicAuth: { enabled: 'yes' } }] }, 'enabled'],
+    [{ instances: [{ url: 'http://a', basicAuth: { username: 42 } }] }, 'instances[0].basicAuth.username'],
     [{ pause: { defaultSeconds: -1 } }, 'defaultSeconds'],
     [{ pause: { rememberLast: 'yes' } }, 'rememberLast'],
     [{ reloadAfterPause: 1 }, 'reloadAfterPause'],
