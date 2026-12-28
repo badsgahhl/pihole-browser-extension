@@ -135,4 +135,36 @@ describe('InstanceForm', () => {
     expect(calls).toEqual(['permissions.request', 'testInstance'])
     expect(wrapper.emitted('saved')).toBeUndefined()
   })
+
+  it('toggles HTTP Basic Auth fields, validates username and passes credentials', async () => {
+    const calls = recordCalls()
+    const wrapper = mount(InstanceForm, { props: { instance: null, instances: [], status: null } })
+    expect(wrapper.find('#instance-basic-auth-username').exists()).toBe(false)
+
+    await fill(wrapper, { name: 'Home', url: 'https://pihole.example', password: 'pihole-pw' })
+    await wrapper.get('#instance-basic-auth-enabled').setValue(true)
+    expect(wrapper.find('#instance-basic-auth-username').exists()).toBe(true)
+
+    await submit(wrapper)
+    expect(calls).toEqual([])
+    expect(wrapper.get('[role="alert"]').text()).toBe('errors_basic_auth_username_required')
+
+    await wrapper.get('#instance-basic-auth-username').setValue('proxy-user')
+    await wrapper.get('#instance-basic-auth-password').setValue('ht-pw')
+    await submit(wrapper)
+
+    expect(send).toHaveBeenCalledWith('testInstance', {
+      url: 'https://pihole.example',
+      password: 'pihole-pw',
+      basicAuth: { enabled: true, username: 'proxy-user', password: 'ht-pw' }
+    })
+    const saved = send.mock.calls.find((call) => call[0] === 'saveSettings')?.[1] as {
+      instances: { basicAuth?: { enabled: boolean; username: string; password: string } }[]
+    }
+    expect(saved.instances[0]?.basicAuth).toEqual({
+      enabled: true,
+      username: 'proxy-user',
+      password: 'ht-pw'
+    })
+  })
 })

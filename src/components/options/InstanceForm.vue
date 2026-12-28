@@ -68,6 +68,70 @@
         </div>
       </FormField>
 
+      <div class="flex flex-col gap-2.5 pt-0.5">
+        <label class="text-ink-2 flex cursor-pointer items-center gap-2 text-xs font-medium select-none">
+          <input
+            id="instance-basic-auth-enabled"
+            v-model="basicAuthEnabled"
+            type="checkbox"
+            class="border-border-strong bg-background accent-primary focus-visible:ring-ring focus-visible:ring-offset-background size-3.5 rounded-[3px] border focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
+          />
+          <span>{{ t('options.instances.basicAuthToggle') }}</span>
+        </label>
+
+        <div v-if="basicAuthEnabled" class="border-border flex flex-col gap-3 border-l-2 pl-3">
+          <FormField
+            :label="t('options.instances.basicAuthUsername')"
+            for-id="instance-basic-auth-username"
+            :error="errorText(errors.basicAuthUsername)"
+          >
+            <BaseInput
+              id="instance-basic-auth-username"
+              v-model="basicAuthUsername"
+              mono
+              autocomplete="off"
+              spellcheck="false"
+              :aria-invalid="errors.basicAuthUsername ? 'true' : undefined"
+              :aria-describedby="errors.basicAuthUsername ? 'instance-basic-auth-username-error' : undefined"
+            />
+          </FormField>
+
+          <FormField
+            :label="t('options.instances.basicAuthPassword')"
+            for-id="instance-basic-auth-password"
+            :hint="t('options.instances.basicAuthPasswordHint')"
+          >
+            <div class="relative">
+              <BaseInput
+                id="instance-basic-auth-password"
+                v-model="basicAuthPassword"
+                mono
+                :type="showBasicAuthPassword ? 'text' : 'password'"
+                autocomplete="off"
+                class="pr-9"
+                aria-describedby="instance-basic-auth-password-hint"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                class="absolute top-0.5 right-0.5"
+                :aria-label="
+                  showBasicAuthPassword
+                    ? t('options.instances.hideBasicAuthPassword')
+                    : t('options.instances.showBasicAuthPassword')
+                "
+                :aria-pressed="showBasicAuthPassword"
+                @click="showBasicAuthPassword = !showBasicAuthPassword"
+              >
+                <EyeOffIcon v-if="showBasicAuthPassword" />
+                <EyeIcon v-else />
+              </Button>
+            </div>
+          </FormField>
+        </div>
+      </div>
+
       <div class="mt-1 flex gap-1.5">
         <Button type="submit" variant="default" size="sm" :disabled="busy">{{ t('common.save') }}</Button>
         <Button type="button" variant="secondary" size="sm" :disabled="busy" @click="emit('cancel')">
@@ -133,6 +197,10 @@ const form = reactive<InstanceFormInput>({
 })
 const errors = ref<InstanceFormErrors>({})
 const showPassword = ref(false)
+const basicAuthEnabled = ref(props.instance?.basicAuth?.enabled ?? false)
+const basicAuthUsername = ref(props.instance?.basicAuth?.username ?? '')
+const basicAuthPassword = ref(props.instance?.basicAuth?.password ?? '')
+const showBasicAuthPassword = ref(false)
 const phase = ref<EditorPhase>('idle')
 const outcome = ref<TestOutcome>({ kind: 'none' })
 const access = ref<AccessState>('unknown')
@@ -172,7 +240,17 @@ function errorText(code: InstanceFormErrorCode | undefined): string | null {
 }
 
 function prepare(): InstanceFormInput | null {
-  const checked = validateInstanceForm(form, others.value)
+  const checked = validateInstanceForm(
+    {
+      ...form,
+      basicAuth: {
+        enabled: basicAuthEnabled.value,
+        username: basicAuthUsername.value,
+        password: basicAuthPassword.value
+      }
+    },
+    others.value
+  )
   if (!checked.ok) {
     errors.value = checked.errors
     return null
@@ -195,7 +273,11 @@ async function connect(value: InstanceFormInput): Promise<InstanceTestResult | n
       outcome.value = { kind: 'error', error: { kind: 'permission', message: 'not granted' } }
       return null
     }
-    const result = await sendMessage('testInstance', { url: value.url, password: value.password })
+    const result = await sendMessage('testInstance', {
+      url: value.url,
+      password: value.password,
+      ...(value.basicAuth !== undefined && { basicAuth: value.basicAuth })
+    })
     if (!result.ok) {
       outcome.value = { kind: 'error', error: result.error ?? { kind: 'unknown', message: '' } }
       return null

@@ -4,6 +4,12 @@ import { InvalidUrlError, instanceHostname, normalizeInstanceUrl } from './url'
 export type BadgeMode = 'off' | 'state' | 'percent'
 export type Theme = 'system' | 'light' | 'dark'
 
+export interface BasicAuth {
+  enabled: boolean
+  username: string
+  password: string
+}
+
 export interface Instance {
   id: string
   name: string
@@ -11,6 +17,8 @@ export interface Instance {
   url: string
   /** Admin or app password. Empty when the Pi-hole has no password. */
   password: string
+  /** Optional HTTP Basic Auth (htaccess / reverse proxy) credentials. */
+  basicAuth?: BasicAuth
 }
 
 export interface PauseSettings {
@@ -113,11 +121,29 @@ function validateInstance(value: unknown, index: number): Instance {
     fail(`${path}.id`, 'must be a non-empty string')
   }
 
+  let basicAuth: BasicAuth | undefined
+  if (value.basicAuth !== undefined) {
+    if (!isRecord(value.basicAuth)) fail(`${path}.basicAuth`, 'must be an object')
+    const enabled = readBoolean(value.basicAuth, 'enabled', false)
+    if (value.basicAuth.username !== undefined && typeof value.basicAuth.username !== 'string') {
+      fail(`${path}.basicAuth.username`, 'must be a string')
+    }
+    if (value.basicAuth.password !== undefined && typeof value.basicAuth.password !== 'string') {
+      fail(`${path}.basicAuth.password`, 'must be a string')
+    }
+    const username = (value.basicAuth.username ?? '').trim()
+    const authPassword = typeof value.basicAuth.password === 'string' ? value.basicAuth.password : ''
+    if (enabled || username !== '' || authPassword !== '') {
+      basicAuth = { enabled, username, password: authPassword }
+    }
+  }
+
   return {
     id: typeof value.id === 'string' ? value.id : newInstanceId(),
     name,
     url,
-    password: typeof value.password === 'string' ? value.password : ''
+    password: typeof value.password === 'string' ? value.password : '',
+    ...(basicAuth !== undefined && { basicAuth })
   }
 }
 

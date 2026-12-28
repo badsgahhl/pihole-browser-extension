@@ -168,4 +168,21 @@ describe('withSession', () => {
     ctx = await contextFor(instance('http://nowhere.invalid'))
     await expect(status()).rejects.toMatchObject({ kind: 'unreachable' })
   })
+
+  it('sends HTTP Basic Auth header for htaccess-protected instances', async () => {
+    pihole.basicAuth = { username: 'proxy-user', password: 'ht-secret-ü' }
+
+    await expect(status()).rejects.toMatchObject({ kind: 'unauthorized' })
+
+    ctx = await contextFor(
+      instance(HOME, 'secret', { basicAuth: { enabled: true, username: 'proxy-user', password: 'ht-secret-ü' } })
+    )
+    expect(await status()).toMatchObject({ blocking: 'enabled' })
+
+    pihole.password = null
+    ctx = await contextFor(
+      instance(HOME, '', { basicAuth: { enabled: true, username: 'proxy-user', password: 'ht-secret-ü' } })
+    )
+    expect(await status()).toMatchObject({ blocking: 'enabled' })
+  })
 })

@@ -4,7 +4,7 @@ import { applyBadge } from '@/lib/badge'
 import { hasHostPermission, releaseHostPermissions } from '@/lib/permissions'
 import { DEFAULT_SETTINGS } from '@/lib/settings/defaults'
 import { parseSettingsExport, serializeSettings } from '@/lib/settings/export'
-import { type Instance, mergeSettings, type Settings, validateSettings } from '@/lib/settings/schema'
+import { type BasicAuth, type Instance, mergeSettings, type Settings, validateSettings } from '@/lib/settings/schema'
 import { lastPauseItem, readSettings, writeSettings } from '@/lib/settings/storage'
 import { normalizeInstanceUrl } from '@/lib/settings/url'
 import {
@@ -315,7 +315,11 @@ export async function toggle(): Promise<ActionResult> {
 }
 
 /** Tries address and password without touching the saved settings. Any session it opens is closed again. */
-export async function testInstance(input: { url: string; password: string }): Promise<InstanceTestResult> {
+export async function testInstance(input: {
+  url: string
+  password: string
+  basicAuth?: BasicAuth
+}): Promise<InstanceTestResult> {
   const settings = await readSettings()
   let url: string
   try {
@@ -323,7 +327,13 @@ export async function testInstance(input: { url: string; password: string }): Pr
   } catch (error) {
     return { ok: false, reachable: false, auth: 'failed', error: toErrorData(error) }
   }
-  const instance: Instance = { id: `test:${url}`, name: url, url, password: input.password }
+  const instance: Instance = {
+    id: `test:${url}`,
+    name: url,
+    url,
+    password: input.password,
+    ...(input.basicAuth !== undefined && { basicAuth: input.basicAuth })
+  }
   const ctx = await toContext(instance, settings.requestTimeoutMs)
   try {
     const versions = await fetchVersions(ctx)
@@ -358,11 +368,23 @@ export async function logoutInstance(id: string): Promise<void> {
   await logout(await toContext(instance, settings.requestTimeoutMs))
 }
 
+function sameBasicAuth(a: BasicAuth | undefined, b: BasicAuth | undefined): boolean {
+  const aOn = Boolean(a?.enabled)
+  const bOn = Boolean(b?.enabled)
+  if (aOn !== bOn) return false
+  if (!aOn) return true
+  return a?.username === b?.username && a?.password === b?.password
+}
+
 /** Logs out of instances that were removed or changed, prunes permissions and refreshes. */
 export async function applySettingsSideEffects(previous: Settings, next: Settings): Promise<void> {
   for (const old of previous.instances) {
     const replacement = next.instances.find((instance) => instance.id === old.id)
-    const changed = !replacement || replacement.url !== old.url || replacement.password !== old.password
+    const changed =
+      !replacement ||
+      replacement.url !== old.url ||
+      replacement.password !== old.password ||
+      !sameBasicAuth(old.basicAuth, replacement.basicAuth)
     if (changed) await logout(await toContext(old, previous.requestTimeoutMs))
   }
   await dropSessionsExcept(next.instances.map((instance) => instance.id))

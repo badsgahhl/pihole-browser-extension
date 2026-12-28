@@ -1,19 +1,27 @@
-import type { Instance } from './schema'
+import type { BasicAuth, Instance } from './schema'
 import { InvalidUrlError, normalizeInstanceUrl } from './url'
 
 export const NAME_MAX_LENGTH = 40
 
-export type InstanceFormErrorCode = 'name_required' | 'url_empty' | 'url_scheme' | 'url_invalid' | 'duplicate_instance'
+export type InstanceFormErrorCode =
+  | 'name_required'
+  | 'url_empty'
+  | 'url_scheme'
+  | 'url_invalid'
+  | 'duplicate_instance'
+  | 'basic_auth_username_required'
 
 export interface InstanceFormInput {
   name: string
   url: string
   password: string
+  basicAuth?: BasicAuth
 }
 
 export interface InstanceFormErrors {
   name?: InstanceFormErrorCode
   url?: InstanceFormErrorCode
+  basicAuthUsername?: InstanceFormErrorCode
 }
 
 export type InstanceFormResult = { ok: true; value: InstanceFormInput } | { ok: false; errors: InstanceFormErrors }
@@ -35,8 +43,22 @@ export function validateInstanceForm(input: InstanceFormInput, others: readonly 
     errors.url = 'duplicate_instance'
   }
 
-  if (errors.name || errors.url) return { ok: false, errors }
-  return { ok: true, value: { name, url, password: input.password } }
+  let basicAuth: BasicAuth | undefined
+  if (input.basicAuth) {
+    const username = input.basicAuth.username.trim()
+    const authPassword = input.basicAuth.password
+    if (input.basicAuth.enabled && !username) {
+      errors.basicAuthUsername = 'basic_auth_username_required'
+    } else if (input.basicAuth.enabled || username !== '' || authPassword !== '') {
+      basicAuth = { enabled: input.basicAuth.enabled, username, password: authPassword }
+    }
+  }
+
+  if (errors.name || errors.url || errors.basicAuthUsername) return { ok: false, errors }
+  return {
+    ok: true,
+    value: { name, url, password: input.password, ...(basicAuth !== undefined && { basicAuth }) }
+  }
 }
 
 /** Replaces the instance with the same id, or appends it, keeping the configured order. */
